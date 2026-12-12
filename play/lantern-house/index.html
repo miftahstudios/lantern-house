@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no"
+    />
+    <meta name="theme-color" content="#0a0806" />
+    <title>Five Nights at the Lantern House</title>
+    <link rel="stylesheet" href="./src/style.css" />
+  </head>
+  <body>
+    <div id="app" class="app">
+      <header class="hud">
+        <div class="hud-left">
+          <div class="night-badge">
+            <span id="nightNumber" class="night-number">NIGHT 1</span>
+            <span id="nightName" class="night-name">The lantern house</span>
+          </div>
+        </div>
+
+        <div class="hud-center">
+          <div id="clock" class="clock">12 AM</div>
+          <div class="hour-track" aria-hidden="true"><div id="hourFill" class="hour-fill"></div></div>
+        </div>
+
+        <div class="hud-right">
+          <div class="oil">
+            <div class="oil-labels">
+              <span class="oil-word">OIL</span>
+              <span id="oilValue" class="oil-value">100%</span>
+              <span id="usageLabel" class="oil-units">1 unit</span>
+            </div>
+            <div class="oil-track" aria-hidden="true">
+              <div id="oilFill" class="oil-fill"></div>
+            </div>
+          </div>
+          <div class="icon-buttons">
+            <button id="mirrorsBtn" class="icon-btn" type="button">
+              <span class="icon-btn-label">MIRRORS</span><kbd>Space</kbd>
+            </button>
+            <button id="muteBtn" class="icon-btn" type="button" aria-label="Mute sound">
+              <span class="icon-btn-label">SOUND</span>
+            </button>
+            <button id="pauseBtn" class="icon-btn" type="button" aria-label="Pause">
+              <span class="icon-btn-label">PAUSE</span><kbd>P</kbd>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main id="stage" class="stage">
+        <canvas id="roomCanvas" aria-label="The lamp room"></canvas>
+
+        <div class="door-cluster west">
+          <button id="westDoor" class="door-switch" type="button">
+            <span id="westDoorState" class="door-state">OPEN</span>
+            <span class="door-caption">WEST DOOR <kbd>A</kbd></span>
+          </button>
+          <button id="westLamp" class="lamp-btn" type="button">
+            <span class="lamp-word">LAMP</span><kbd>Q</kbd>
+          </button>
+        </div>
+
+        <div class="door-cluster east">
+          <button id="eastDoor" class="door-switch" type="button">
+            <span id="eastDoorState" class="door-state">OPEN</span>
+            <span class="door-caption">EAST DOOR <kbd>D</kbd></span>
+          </button>
+          <button id="eastLamp" class="lamp-btn" type="button">
+            <span class="lamp-word">LAMP</span><kbd>E</kbd>
+          </button>
+        </div>
+
+        <div id="hint" class="hint" hidden></div>
+        <div id="toast" class="toast" hidden></div>
+        <div id="portraitTip" class="portrait-tip" hidden>
+          <span>Turn your phone sideways for the full view.</span>
+          <button id="portraitClose" type="button" aria-label="Dismiss">×</button>
+        </div>
+
+        <section id="mirrorPanel" class="mirror-panel" hidden aria-label="Watch-mirrors">
+          <div class="mirror-head">
+            <div class="mirror-title">
+              <span class="mirror-kicker">WATCH-MIRRORS</span>
+              <span class="mirror-warning">Doors and door lamps are off while the mirrors are up.</span>
+            </div>
+            <button id="mirrorClose" class="icon-btn" type="button">
+              <span class="icon-btn-label">LOWER</span><kbd>Space</kbd>
+            </button>
+          </div>
+          <div class="mirror-body">
+            <div class="mirror-view-wrap">
+              <canvas id="mirrorCanvas" aria-label="Mirror view"></canvas>
+              <div class="mirror-caption">
+                <strong id="mirrorRoomName">Store Room</strong>
+                <span id="mirrorRoomNote">Where the shadows get in.</span>
+              </div>
+            </div>
+            <div id="mirrorMap" class="mirror-map"></div>
+          </div>
+        </section>
+
+        <section id="overlay" class="overlay" hidden></section>
+        <div id="screenFlash" class="screen-flash" aria-hidden="true"></div>
+      </main>
+    </div>
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>

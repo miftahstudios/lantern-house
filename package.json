@@ -1,0 +1,13 @@
+{
+  "name": "lantern-house",
+  "private": true,
+  "type": "module",
+  "description": "Five Nights at the Lantern House - a night-watch survival game.",
+  "scripts": {
+    "start": "node tools/serve.mjs",
+    "verify": "node tools/verify.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.66.0"
+  }
+}
