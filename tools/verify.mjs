@@ -378,16 +378,19 @@ function countAssetFiles() {
   let pass = scareAt >= 6 && scareAt <= 9;
   for (const night of NIGHTS) {
     const world = engine.createNight(night.id);
+    // Run dry with the Tall One standing in the west doorway.
+    stepUntil(world, (w) => w.shadows.tall.state === 'enter');
     world.oil = 1;
     engine.stepWorld(world);
     const start = world.tick;
+    const empty = !engine.doorwayShadowVisible(world, 'west');
     const doorsOpen = world.doors.west === 'open' && world.doors.east === 'open';
     const dead = !engine.toggleDoor(world, 'west') && !engine.toggleMirrors(world) && !engine.flashLamp(world, 'east');
     engine.drainEvents(world);
     const events = stepUntil(world);
     const chimes = events.filter((e) => e.type === 'chime').map((e) => (e.tick - start) / TPS);
     const ok =
-      world.powerOut && doorsOpen && dead && world.lostTo === 'keepers' && world.lostBy === 'oilOut' &&
+      world.powerOut && doorsOpen && dead && empty && world.lostTo === 'keepers' && world.lostBy === 'oilOut' &&
       world.tick - start === engine.ticksFor(scareAt) && JSON.stringify(chimes) === JSON.stringify(chimesAt) &&
       events.every((e) => e.type === 'chime' || e.type === 'lampsOut') && events.filter((e) => e.type === 'lampsOut').length === 1;
     pass = pass && ok;

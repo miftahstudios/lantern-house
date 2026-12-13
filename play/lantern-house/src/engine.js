@@ -142,6 +142,8 @@ export function watchingCurtain(world) {
 // Which shadow, if any, can be seen in a doorway. The Keeper's Shadow never
 // shows there: its chime and the East Corner mirror are its only tells.
 export function doorwayShadowVisible(world, side) {
+  // In the dark, and once the night is over, the doorways are empty.
+  if (world.powerOut || world.phase !== 'play') return null;
   for (const id of SHADOW_ORDER) {
     const shadow = world.shadows[id];
     if (!shadow.active) continue;
