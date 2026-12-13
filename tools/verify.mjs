@@ -221,7 +221,7 @@ function countAssetFiles() {
   const files = [];
   const walk = (dir) => {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-      if (entry.name === '.git' || entry.name === 'node_modules') continue;
+      if (['.git', 'node_modules', 'shots'].includes(entry.name)) continue;
       const full = path.join(dir, entry.name);
       if (entry.isDirectory()) walk(full);
       else if (exts.includes(path.extname(entry.name).toLowerCase())) files.push(full);
@@ -586,7 +586,7 @@ console.log('\nFile layout:');
 const listing = [];
 const walk = (dir, depth) => {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
-    if (entry.name === '.git' || entry.name === 'node_modules') continue;
+    if (['.git', 'node_modules', 'shots'].includes(entry.name)) continue;
     const full = path.join(dir, entry.name);
     const rel = path.relative(ROOT, full);
     if (entry.isDirectory()) {
