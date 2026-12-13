@@ -463,6 +463,7 @@ const SCENES = {
     baseRoom(ctx, room);
     cornerWalls(ctx, room, 1);
     glow(ctx, 176, 96, 130, '#c08748', 0.22);
+    farPassage(ctx);
     barrel(ctx, 176, 106, 40, 44, room.palette.warm);
     barrel(ctx, 220, 118, 34, 36, room.palette.warm);
     barrel(ctx, 256, 122, 30, 30, room.palette.warm);
@@ -568,6 +569,37 @@ function corridor(ctx, room, time, dir) {
   vignette(ctx);
 }
 
+// The passage behind the East Corner: cold light a long way back.
+function farPassage(ctx) {
+  ctx.fillStyle = '#0a0d10';
+  ctx.fillRect(34, 58, 64, 92);
+  const back = ctx.createLinearGradient(0, 64, 0, 134);
+  back.addColorStop(0, 'rgba(120, 158, 176, 0.34)');
+  back.addColorStop(1, 'rgba(150, 190, 206, 0.62)');
+  ctx.fillStyle = back;
+  ctx.fillRect(46, 72, 40, 62);
+  // floor and walls running back to it
+  ctx.fillStyle = 'rgba(120, 158, 176, 0.2)';
+  ctx.beginPath();
+  ctx.moveTo(46, 134);
+  ctx.lineTo(86, 134);
+  ctx.lineTo(98, 150);
+  ctx.lineTo(34, 150);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.5)';
+  ctx.lineWidth = 1;
+  for (const [x0, y0, x1, y1] of [[46, 72, 34, 58], [86, 72, 98, 58], [46, 134, 34, 150], [86, 134, 98, 150]]) {
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y1);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = rgba('#d8b073', 0.6);
+  ctx.lineWidth = 2.5;
+  ctx.strokeRect(34, 58, 64, 93);
+}
+
 function cornerWalls(ctx, room, dir) {
   const cornerX = dir < 0 ? 196 : 132;
 
@@ -662,7 +694,8 @@ function drawShadow(ctx, roomId, id, room, stage) {
     x: spot.x * SCENE_W,
     groundY: spot.y * SCENE_H,
     height: baseHeight * spot.s,
-    alpha: id === 'keepers' ? 0.85 : 0.97,
+    // The Keeper's Shadow is thin, but at the far end it stands against the light.
+    alpha: id === 'keepers' ? (roomId === 'eastCorner' ? 1.25 : 0.85) : 0.97,
     stage,
   });
 }

@@ -24,6 +24,9 @@ export class AudioKit {
     this.master = null;
     this.noise = null;
     this.wind = null;
+    this.chimes = null;
+    this.scares = null;
+    this.held = false;
     this.muted = readStore(MUTE_KEY, false) === true;
     this.started = false;
   }
@@ -37,15 +40,47 @@ export class AudioKit {
     if (!this.ctx) {
       const Ctor = window.AudioContext || window.webkitAudioContext;
       if (!Ctor) return null;
-      this.ctx = new Ctor();
-      this.master = this.ctx.createGain();
-      this.master.gain.value = this.muted ? 0 : 0.85;
-      this.master.connect(this.ctx.destination);
-      this.noise = makeNoise(this.ctx, 2.2, SEED);
+      this.attach(new Ctor());
     }
-    if (this.ctx.state === 'suspended') this.ctx.resume();
+    if (this.ctx.state === 'suspended' && !this.held) this.ctx.resume();
     this.started = true;
     return this.ctx;
+  }
+
+  // Builds the kit on a context. The sound checks pass in an offline one.
+  attach(ctx) {
+    this.ctx = ctx;
+    this.master = this.ctx.createGain();
+    this.master.gain.value = this.muted ? 0 : 0.85;
+    this.master.connect(this.ctx.destination);
+    this.noise = makeNoise(this.ctx, 2.2, SEED);
+  }
+
+  // Freezes every sound where it is (a paused game), and lets it go on again.
+  hold(held) {
+    this.held = held;
+    if (!this.ctx) return;
+    if (held) this.ctx.suspend();
+    else this.ctx.resume();
+  }
+
+  // A bus is a group of sounds that can be cut short together.
+  openBus(name, level = 1) {
+    if (!this[name]) {
+      this[name] = this.ctx.createGain();
+      this[name].gain.value = level;
+      this[name].connect(this.master);
+    }
+    return this[name];
+  }
+
+  cutBus(name) {
+    const bus = this[name];
+    if (!bus) return;
+    const now = this.ctx.currentTime;
+    bus.gain.setValueAtTime(bus.gain.value, now);
+    bus.gain.linearRampToValueAtTime(0, now + 0.012);
+    this[name] = null;
   }
 
   get isMuted() {
@@ -84,7 +119,7 @@ export class AudioKit {
     gain.gain.linearRampToValueAtTime(peak, start + attack);
     gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
     osc.connect(gain);
-    gain.connect(this.master);
+    gain.connect(options.out || this.master);
     osc.start(start);
     osc.stop(start + duration + 0.02);
   }
@@ -107,7 +142,7 @@ export class AudioKit {
     gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
     src.connect(filter);
     filter.connect(gain);
-    gain.connect(this.master);
+    gain.connect(options.out || this.master);
     src.start(start, options.offset || 0);
     src.stop(start + duration + 0.02);
   }
@@ -115,6 +150,34 @@ export class AudioKit {
   thump(start, freq, gainValue, duration) {
     this.tone(freq, start, duration, { gain: gainValue, type: 'sine', glideTo: freq * 0.6 });
     this.hiss(start, 0.05, { from: 900, to: 200, gain: gainValue * 0.35 });
+  }
+
+  // A short blast of clashing saw waves behind a filter that snaps open: the
+  // notes sit a half step and a tritone apart, so they never settle.
+  brassHit(start, pitch, out) {
+    const ctx = this.ctx;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.Q.value = 1.2;
+    filter.frequency.setValueAtTime(500, start);
+    filter.frequency.linearRampToValueAtTime(4200, start + 0.05);
+    filter.frequency.exponentialRampToValueAtTime(700, start + 0.7);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.linearRampToValueAtTime(0.2, start + 0.012);
+    gain.gain.setValueAtTime(0.2, start + 0.26);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.75);
+    filter.connect(gain);
+    gain.connect(out);
+    for (const ratio of [0.5, 1, 1.0595, 1.4142, 2.11]) {
+      const osc = ctx.createOscillator();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(pitch * ratio * 0.94, start);
+      osc.frequency.linearRampToValueAtTime(pitch * ratio, start + 0.05);
+      osc.connect(filter);
+      osc.start(start);
+      osc.stop(start + 0.78);
+    }
   }
 
   // -- game sounds -----------------------------------------------------------
@@ -160,8 +223,13 @@ export class AudioKit {
         break;
       }
       case 'chime': {
-        this.tone(784, now, 0.5, { gain: 0.1, type: 'sine' });
-        this.tone(1175, now + 0.045, 0.6, { gain: 0.06, type: 'sine' });
+        // One bell-like note. The soft one rings longer in the dark; the held one
+        // is still ringing when something cuts it off.
+        const out = this.openBus('chimes');
+        const level = options.soft ? 0.7 : 1;
+        const ring = options.held ? 3.5 : options.soft ? 1.6 : 1;
+        this.tone(784, now, 0.5 * ring, { gain: 0.1 * level, type: 'sine', out });
+        this.tone(1175, now + 0.045, 0.6 * ring, { gain: 0.06 * level, type: 'sine', out });
         break;
       }
       case 'lamp': {
@@ -169,9 +237,13 @@ export class AudioKit {
         this.tone(660, now, 0.1, { gain: 0.05, type: 'triangle', glideTo: 880 });
         break;
       }
-      case 'lampsOut': {
-        this.hiss(now, 1.5, { from: 2600, to: 90, gain: 0.3, q: 0.7, filter: 'lowpass' });
-        this.tone(140, now + 0.1, 1.2, { gain: 0.16, type: 'sine', glideTo: 42 });
+      case 'sting': {
+        // Every lamp goes out at once: a whoosh of air and one harsh hit.
+        this.cutBus('scares');
+        const out = this.openBus('scares', 0.7 * (options.volume == null ? 1 : options.volume));
+        this.hiss(now, 0.9, { from: 5200, to: 140, gain: 0.5, q: 0.7, filter: 'lowpass', out });
+        this.brassHit(now, options.pitch || 220, out);
+        this.tone(88, now, 0.6, { gain: 0.4, type: 'sine', glideTo: 34, out });
         break;
       }
       case 'dawn': {

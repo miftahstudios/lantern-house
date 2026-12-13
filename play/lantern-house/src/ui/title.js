@@ -4,7 +4,7 @@ import { NIGHTS } from '../../data/nights.js';
 import { highestUnlocked, longNightUnlocked } from '../progress.js';
 
 export function showTitle(host, options) {
-  const { progress, onNight, onLong, onMute, muted } = options;
+  const { progress, onNight, onLong, onMute, onSettings, muted } = options;
   const unlocked = highestUnlocked(progress);
   const longOpen = longNightUnlocked(progress);
 
@@ -58,7 +58,9 @@ export function showTitle(host, options) {
     onMute();
   });
 
-  const card = el('div', { class: 'card' }, [
+  const settingsBtn = el('button', { type: 'button', class: 'btn', text: 'SETTINGS', onClick: onSettings });
+
+  const card = el('div', { class: 'card title' }, [
     el('div', { class: 'kicker', text: 'A NIGHT-WATCH SURVIVAL' }),
     el('h1', { text: 'Five Nights at the Lantern House' }),
     el('p', {
@@ -74,7 +76,7 @@ export function showTitle(host, options) {
     el('p', {
       text: 'A / D or arrows: doors.  Q / E: door lamps.  Space or S: mirrors.  M: mute.  P: pause.',
     }),
-    el('div', { class: 'buttons' }, [muteBtn]),
+    el('div', { class: 'buttons' }, [muteBtn, settingsBtn]),
   ]);
 
   host.append(card);

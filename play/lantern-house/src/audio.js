@@ -1,5 +1,6 @@
 // Game sounds: one WebAudio synth kit, mapped from simulation events.
 import { AudioKit } from '../../shared/audio.js';
+import { SCARES } from '../data/scares.js';
 
 export class GameAudio {
   constructor() {
@@ -19,6 +20,24 @@ export class GameAudio {
     this.kit.unlock();
     this.inNight = true;
     this.kit.ambience(true);
+  }
+
+  // The scare timeline hands its cues to these.
+  scareCue(name, scare) {
+    if (name === 'chime') this.kit.play('chime', { held: true });
+    if (name === 'sting') {
+      this.kit.cutBus('chimes');
+      this.kit.play('sting', { pitch: SCARES[scare.shadow].pitch, volume: scare.volume });
+    }
+  }
+
+  stopScare() {
+    this.kit.cutBus('chimes');
+    this.kit.cutBus('scares');
+  }
+
+  setPaused(paused) {
+    this.kit.hold(paused);
   }
 
   stopNight() {
@@ -56,13 +75,10 @@ export class GameAudio {
         this.kit.play('heavyKnock');
         break;
       case 'chime':
-        this.kit.play('chime');
+        this.kit.play('chime', { soft: event.soft });
         break;
       case 'lamp':
         this.kit.play('lamp');
-        break;
-      case 'lampsOut':
-        this.kit.play('lampsOut');
         break;
       case 'dawn':
         this.kit.play('dawn');

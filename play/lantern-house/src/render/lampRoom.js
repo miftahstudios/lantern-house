@@ -10,6 +10,12 @@ export const ROOM_H = 600;
 const DOOR = { y: 150, w: 200, h: 320 };
 const WEST_X = 52;
 const EAST_X = ROOM_W - WEST_X - DOOR.w;
+
+// The middle of each doorway, for anything drawn over the room.
+export function doorwaySpot(side) {
+  return { x: (side === 'west' ? WEST_X : EAST_X) + DOOR.w / 2, top: DOOR.y, height: DOOR.h };
+}
+
 const WINDOW = { x: 386, y: 78, w: 228, h: 208 };
 const LIGHTNING_AT = [38, 96, 167, 228, 309, 376, 421];
 
@@ -361,7 +367,7 @@ function drawDoor(ctx, view, side) {
   const lampLit = clamp01(view.lamp[side]);
   const shadowId = doorwayShadowVisible(view.world, side);
   const interiorX = x;
-  const lit = !view.world.powerOut && view.lost < 0.4;
+  const lit = !view.world.powerOut && view.lost < 0.4 && view.lamps > 0;
 
   drawDoorFrame(ctx, x, y, w, h);
   drawDoorInterior(ctx, interiorX, y, w, h, lit ? 1 : 0.2);
@@ -582,16 +588,16 @@ export function drawLampRoom(ctx, cssWidth, cssHeight, dpr, view) {
   fitTransform(ctx, cssWidth, cssHeight, ROOM_W, ROOM_H, dpr, '#05060a');
   const world = view.world;
   const time = view.time;
-  const lampsLit = !world.powerOut && view.lost < 0.5;
-  const strength = lampsLit ? 1 : 0;
+  const strength = world.powerOut || view.lost >= 0.5 ? 0 : view.lamps;
+  const lampsLit = strength > 0;
 
   drawWalls(ctx, view);
 
   // warm pools behind the room, dimmed when the lamps die
   if (lampsLit) {
-    glow(ctx, 500, 250, 460, '#ffab4f', 0.20);
-    glow(ctx, 200, 250, 260, '#ff9c45', 0.10);
-    glow(ctx, 800, 250, 260, '#ff9c45', 0.10);
+    glow(ctx, 500, 250, 460, '#ffab4f', 0.2 * strength);
+    glow(ctx, 200, 250, 260, '#ff9c45', 0.1 * strength);
+    glow(ctx, 800, 250, 260, '#ff9c45', 0.1 * strength);
   }
 
   drawWindow(ctx, view);

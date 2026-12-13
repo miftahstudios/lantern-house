@@ -181,10 +181,42 @@ kbd {
   font-variant-numeric: tabular-nums;
 }
 
-.oil-units {
+.oil-use {
   margin-left: auto;
-  color: var(--faint);
-  font-size: 0.9em;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.oil-units {
+  color: var(--dim);
+  white-space: nowrap;
+}
+
+/* one bar for the lamps, one for the mirrors, one for each shut door */
+.usage-bars {
+  display: flex;
+  gap: 2px;
+}
+
+.usage-bars i {
+  width: 4px;
+  height: 9px;
+  border-radius: 1px;
+  background: rgba(255, 190, 110, 0.16);
+}
+
+.usage-bars i.on {
+  background: var(--amber);
+}
+
+.usage-bars i.on:nth-child(n + 3) {
+  background: var(--danger);
+}
+
+.oil-hit {
+  color: var(--danger);
+  font-weight: 700;
 }
 
 .oil-track {
@@ -194,6 +226,11 @@ kbd {
   background: rgba(0, 0, 0, 0.6);
   border: 1px solid rgba(255, 190, 110, 0.16);
   overflow: hidden;
+}
+
+.oil-track.hit {
+  border-color: var(--danger);
+  box-shadow: 0 0 12px rgba(255, 111, 89, 0.7);
 }
 
 .oil-fill {
@@ -261,6 +298,16 @@ kbd {
   width: 100%;
   height: 100%;
   display: block;
+}
+
+/* the lost-night scare covers the whole game, the top bar included */
+.scare {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }
 
 .door-cluster {
@@ -785,6 +832,23 @@ kbd {
   opacity: 0.35;
 }
 
+.setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0.8rem 0;
+}
+
+.setting-choices {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.setting-choices .btn {
+  min-width: 5.6rem;
+}
+
 /* title screen night list */
 
 .night-list {
@@ -942,11 +1006,8 @@ input[type="range"]::-moz-range-thumb {
   }
 
   .oil-labels {
-    font-size: 0.54rem;
-  }
-
-  .oil-units {
-    display: none;
+    font-size: 0.6rem;
+    letter-spacing: 0.04em;
   }
 }
 
@@ -979,10 +1040,6 @@ input[type="range"]::-moz-range-thumb {
 
 @media (max-width: 640px) {
   .icon-btn kbd {
-    display: none;
-  }
-
-  .oil-units {
     display: none;
   }
 

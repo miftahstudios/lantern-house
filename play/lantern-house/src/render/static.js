@@ -44,3 +44,26 @@ export function drawStatic(ctx, w, h, frameIndex) {
   for (let y = 0; y < h; y += 3) ctx.fillRect(0, y, w, 1);
   ctx.restore();
 }
+
+// The burst when a shadow moves: the same fixed specks, coarse and dense, over a
+// pale haze that only ever fades. The brightness never flickers.
+export function drawStaticBurst(ctx, w, h, frameIndex, level) {
+  if (level <= 0) return;
+  ctx.save();
+  ctx.globalAlpha = Math.min(1, level * 1.6);
+  ctx.fillStyle = 'rgba(128, 144, 152, 0.62)';
+  ctx.fillRect(0, 0, w, h);
+  const cell = Math.max(3, h / 90);
+  for (let layer = 0; layer < 3; layer += 1) {
+    const specks = SPECKS[(((frameIndex + layer * 5) % FRAMES) + FRAMES) % FRAMES];
+    ctx.fillStyle = layer === 1 ? 'rgba(10, 14, 18, 0.7)' : 'rgba(226, 238, 244, 0.6)';
+    for (const speck of specks) ctx.fillRect(speck.x * w, speck.y * h, cell * (2 + speck.s * 5), cell * 0.9);
+  }
+  // two torn bands that slide down the view
+  for (const start of [0.15, 0.6]) {
+    const y = ((start + ((frameIndex % FRAMES) + FRAMES) / FRAMES) % 1) * h;
+    ctx.fillStyle = 'rgba(6, 9, 12, 0.6)';
+    ctx.fillRect(0, y, w, h * 0.05);
+  }
+  ctx.restore();
+}

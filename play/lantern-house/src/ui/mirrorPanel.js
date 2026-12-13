@@ -2,8 +2,9 @@
 // audio-only Oil Store label that trembles when pots clatter.
 import { ROOMS, ROOM_BY_ID } from '../../data/rooms.js';
 import { drawRoomView, SCENE_W, SCENE_H } from '../render/scenes.js';
-import { drawStatic } from '../render/static.js';
+import { drawStatic, drawStaticBurst } from '../render/static.js';
 import { fitTransform } from '../render/palette.js';
+import { staticLevel } from '../engine.js';
 import { sizeCanvas, clear } from '../../../shared/dom.js';
 
 export class MirrorPanel {
@@ -103,6 +104,8 @@ export class MirrorPanel {
     ctx.clip();
     ctx.globalAlpha = 0.62;
     drawStatic(ctx, rect.width, rect.height, frame);
+    ctx.globalAlpha = 1;
+    drawStaticBurst(ctx, rect.width, rect.height, frame, staticLevel(world));
     ctx.restore();
 
     // soft glass edge on the mirror itself

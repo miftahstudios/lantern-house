@@ -104,8 +104,9 @@ export const ROOMS = [
     palette: { wall: '#251e1a', floor: '#171310', warm: '#41301f' },
     spots: {
       tall: { x: 0.56, y: 0.79, s: 1.05 },
-      wide: { x: 0.34, y: 0.83, s: 0.92 },
-      keepers: { x: 0.7, y: 0.8, s: 0.72 },
+      wide: { x: 0.5, y: 0.83, s: 0.92 },
+      // Far back, small, at the end of the passage that opens behind the corner.
+      keepers: { x: 0.206, y: 0.742, s: 0.46 },
     },
   },
   {

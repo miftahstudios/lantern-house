@@ -7,6 +7,8 @@ import url from 'node:url';
 import * as engine from '../play/lantern-house/src/engine.js';
 import { NIGHTS, NIGHT_TUNING, HINT_SECONDS } from '../play/lantern-house/data/nights.js';
 import { SHADOWS, SHADOW_ORDER } from '../play/lantern-house/data/shadows.js';
+import { SCARES, SCARE_MODES, SCARE_TIMES } from '../play/lantern-house/data/scares.js';
+import { createScare, stepScare, scareDone, scarePose } from '../play/lantern-house/src/scare.js';
 import { playNight, applyCommand } from './bot.mjs';
 
 const ROOT = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), '..');
@@ -542,6 +544,38 @@ function countAssetFiles() {
     inOrder && spaced && end < NIGHT_TUNING.secondsPerHour && NIGHTS.slice(1).every((n) => n.hints.length === 0),
     `${hints.map((h) => `${h.at}s`).join(', ')}; last one gone at ${end} s; hour is ${NIGHT_TUNING.secondsPerHour} s`,
   );
+}
+
+// ---------------------------------------------------------------------------
+// 13. The scare timeline: one sting, the authored lengths, then it is over.
+// ---------------------------------------------------------------------------
+{
+  const rows = [];
+  let pass = true;
+  for (const id of SHADOW_ORDER) {
+    for (const [name, mode] of Object.entries(SCARE_MODES)) {
+      const scare = createScare(id, name);
+      const cues = [];
+      let shook = false;
+      let black = 0;
+      // Run well past the end, at an uneven frame rate.
+      for (let frame = 0; frame < 400; frame += 1) {
+        const dt = frame % 3 === 0 ? 0.004 : 0.011;
+        for (const cue of stepScare(scare, dt)) cues.push(cue);
+        const pose = scarePose(scare);
+        if (pose.shake > 0) shook = true;
+        if (pose.phase === 'black' && !black) black = scare.t;
+      }
+      const lead = SCARES[id].lead;
+      const ok =
+        cues.join() === (lead ? 'chime,sting' : 'sting') && shook === mode.shake && scareDone(scare) &&
+        Math.abs(scare.endAt - (lead + mode.lunge + SCARE_TIMES.hold + SCARE_TIMES.black)) < 1e-9 && black >= scare.blackAt;
+      pass = pass && ok;
+      rows.push(`${id} ${name}: ${cues.join(' then ')}; lunge ${mode.lunge} s, black at ${scare.blackAt.toFixed(2)} s, card at ${scare.endAt.toFixed(2)} s; shakes=${shook}`);
+    }
+  }
+  pass = pass && SCARE_MODES.reduced.volume === SCARE_MODES.full.volume / 2;
+  check('13. Scare timelines: one sting each, Full and Reduced', pass, rows.join('\n      '));
 }
 
 // ---------------------------------------------------------------------------

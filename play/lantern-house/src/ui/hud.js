@@ -23,7 +23,10 @@ export class Hud {
     this.hourFill = document.getElementById('hourFill');
     this.oilValue = document.getElementById('oilValue');
     this.oilFill = document.getElementById('oilFill');
+    this.oilHit = document.getElementById('oilHit');
+    this.oilTrack = document.getElementById('oilTrack');
     this.usageLabel = document.getElementById('usageLabel');
+    this.usageBars = [...document.querySelectorAll('#usageBars i')];
     this.mirrorsBtn = document.getElementById('mirrorsBtn');
     this.muteBtn = document.getElementById('muteBtn');
     this.pauseBtn = document.getElementById('pauseBtn');
@@ -43,7 +46,7 @@ export class Hud {
       east: document.getElementById('eastLamp'),
     };
 
-    this.hintTimer = 0;
+    this.hitTimer = 0;
     this.toastTimer = 0;
   }
 
@@ -69,11 +72,12 @@ export class Hud {
     setText(
       this.usageLabel,
       world.powerOut
-        ? 'POWER OUT'
+        ? 'OIL OUT'
         : world.phase === 'play'
-          ? `${units} unit${units === 1 ? '' : 's'}`
+          ? `USE ${units}`
           : '—',
     );
+    this.usageBars.forEach((bar, i) => bar.classList.toggle('on', i < units));
 
     const doorsAllowed = canUseDoors(world);
     for (const side of ['west', 'east']) {
@@ -95,17 +99,24 @@ export class Hud {
     this.muteBtn.classList.toggle('active', !muted);
   }
 
-  showHint(text, seconds = 8) {
-    if (!text) {
-      this.hint.hidden = true;
-      return;
-    }
-    if (this.hint.textContent !== text) this.hint.textContent = text;
-    this.hint.hidden = false;
-    window.clearTimeout(this.hintTimer);
-    this.hintTimer = window.setTimeout(() => {
-      this.hint.hidden = true;
-    }, seconds * 1000);
+  showHint(text) {
+    if (text) setText(this.hint, text);
+    this.hint.hidden = !text;
+  }
+
+  // A knock on the gauge: what the hit on the door spilt.
+  showOilHit(percent) {
+    this.oilHit.textContent = `-${percent}%`;
+    this.oilHit.hidden = false;
+    this.oilTrack.classList.add('hit');
+    window.clearTimeout(this.hitTimer);
+    this.hitTimer = window.setTimeout(() => this.clearOilHit(), 1600);
+  }
+
+  clearOilHit() {
+    window.clearTimeout(this.hitTimer);
+    this.oilHit.hidden = true;
+    this.oilTrack.classList.remove('hit');
   }
 
   toast(text, seconds = 2.2) {
@@ -118,6 +129,7 @@ export class Hud {
   }
 
   clearToast() {
+    this.clearOilHit();
     this.toastNode.hidden = true;
   }
 }

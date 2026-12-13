@@ -1,4 +1,4 @@
-// Plain cards: dawn, lamps out, paused. No faces, no jump scares.
+// Plain cards: dawn, lamps out, paused. Words only; the scare itself is drawn in render/scare.js.
 import { el, clear } from '../../../shared/dom.js';
 
 export function hideCard(host) {

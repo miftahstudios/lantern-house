@@ -4,6 +4,8 @@ export function bindControls(handlers) {
     if (event.metaKey || event.ctrlKey || event.altKey) return;
     const key = event.key;
     const lower = key.toLowerCase();
+    // Leave a focused slider or menu button its own keys.
+    if ((lower === ' ' || lower.startsWith('arrow')) && event.target.closest?.('.overlay')) return;
     let handled = true;
 
     switch (lower) {

@@ -1,12 +1,17 @@
 // Boots the game: title, nights, the Long Night, and the render loop.
 import * as engine from './engine.js';
 import { HINT_SECONDS } from '../data/nights.js';
-import { drawLampRoom } from './render/lampRoom.js';
+import { SHADOWS } from '../data/shadows.js';
+import { drawLampRoom, doorwaySpot, ROOM_W, ROOM_H } from './render/lampRoom.js';
+import { drawScare } from './render/scare.js';
+import { createScare, stepScare, scareDone, scarePose } from './scare.js';
 import { Hud } from './ui/hud.js';
 import { MirrorPanel } from './ui/mirrorPanel.js';
 import { showCard, hideCard } from './ui/cards.js';
 import { showTitle } from './ui/title.js';
 import { showLongNight } from './ui/longNight.js';
+import { showSettings } from './ui/settings.js';
+import { scareMode, setScareMode } from './settings.js';
 import { bindControls } from './input.js';
 import { GameAudio } from './audio.js';
 import {
@@ -20,6 +25,9 @@ import { sizeCanvas } from '../../shared/dom.js';
 const stage = document.getElementById('stage');
 const roomCanvas = document.getElementById('roomCanvas');
 const roomCtx = roomCanvas.getContext('2d');
+const app = document.getElementById('app');
+const scareCanvas = document.getElementById('scareCanvas');
+const scareCtx = scareCanvas.getContext('2d');
 const overlay = document.getElementById('overlay');
 const portraitTip = document.getElementById('portraitTip');
 
@@ -41,6 +49,9 @@ const state = {
   world: null,
   paused: false,
   ending: null,
+  scare: null,
+  jolt: 0,
+  redrawMenu: null,
   time: 0,
   acc: 0,
   doorAnim: { west: 0, east: 0 },
@@ -59,19 +70,30 @@ const mirrorPanel = new MirrorPanel({
   nameNode: document.getElementById('mirrorRoomName'),
   noteNode: document.getElementById('mirrorRoomNote'),
   onSelect: (roomId) => {
-    if (state.screen !== 'play' || state.paused || !state.world) return;
+    if (!playing()) return;
     engine.selectMirror(state.world, roomId);
   },
 });
 
 // -- screens ---------------------------------------------------------------
 
+// Drops a running scare, its sound and any pause, whatever screen comes next.
+function clearEnding() {
+  if (state.scare) audio.stopScare();
+  state.scare = null;
+  state.ending = null;
+  state.jolt = 0;
+  state.paused = false;
+  scareCanvas.hidden = true;
+  audio.setPaused(false);
+}
+
 function beginPlay() {
+  clearEnding();
+  state.redrawMenu = null;
   hideCard(overlay);
   mirrorPanel.setOpen(false);
   state.screen = 'play';
-  state.paused = false;
-  state.ending = null;
   state.dawn = 0;
   state.lost = 0;
   state.acc = 0;
@@ -99,10 +121,10 @@ function startLong(activity) {
 }
 
 function openTitle() {
+  clearEnding();
   state.screen = 'title';
   state.world = null;
-  state.paused = false;
-  state.ending = null;
+  state.redrawMenu = openTitle;
   state.dawn = 0;
   state.lost = 0;
   audio.stopNight();
@@ -114,14 +136,31 @@ function openTitle() {
     onNight: startNight,
     onLong: openLongNight,
     onMute: toggleMute,
+    onSettings: () => openSettings(openTitle),
     muted: audio.muted,
   });
 }
 
+function openSettings(onBack) {
+  const redraw = () => openSettings(onBack);
+  state.redrawMenu = redraw;
+  showSettings(overlay, {
+    muted: audio.muted,
+    mode: scareMode(),
+    onMute: toggleMute,
+    onMode: (mode) => {
+      setScareMode(mode);
+      redraw();
+    },
+    onBack,
+  });
+}
+
 function openLongNight() {
+  clearEnding();
   state.screen = 'long';
   state.world = null;
-  state.paused = false;
+  state.redrawMenu = null;
   audio.stopNight();
   mirrorPanel.setOpen(false);
   hud.setNight(null);
@@ -136,8 +175,13 @@ function openLongNight() {
 
 // -- controls --------------------------------------------------------------
 
+// Controls answer only while the night is running.
+function playing() {
+  return state.screen === 'play' && !state.paused && state.world && state.world.phase === 'play';
+}
+
 function actDoor(side) {
-  if (state.screen !== 'play' || state.paused || !state.world) return;
+  if (!playing()) return;
   audio.unlock();
   if (engine.toggleDoor(state.world, side)) return;
   if (state.world.mirrorsUp) hud.toast('The mirrors are up. Lower them to use the doors.');
@@ -145,7 +189,7 @@ function actDoor(side) {
 }
 
 function actLamp(side) {
-  if (state.screen !== 'play' || state.paused || !state.world) return;
+  if (!playing()) return;
   audio.unlock();
   if (engine.flashLamp(state.world, side)) return;
   if (state.world.mirrorsUp) hud.toast('The mirrors are up. Lower them to use the door lamps.');
@@ -154,7 +198,7 @@ function actLamp(side) {
 }
 
 function actMirrors() {
-  if (state.screen !== 'play' || state.paused || !state.world) return;
+  if (!playing()) return;
   audio.unlock();
   if (!engine.toggleMirrors(state.world)) {
     hud.toast('The mirrors have gone dark.');
@@ -165,35 +209,42 @@ function actMirrors() {
 }
 
 function togglePause() {
-  if (state.screen !== 'play' || !state.world || state.ending) return;
-  state.paused = !state.paused;
-  if (state.paused) {
-    showCard(overlay, {
-      kicker: 'PAUSED',
-      title: 'The storm waits.',
-      lines: ['The night holds still until you go back to the desk.'],
-      buttons: [
-        {
-          label: 'RESUME',
-          primary: true,
-          onClick: () => {
-            state.paused = false;
-            hideCard(overlay);
-          },
-        },
-        { label: 'TITLE', onClick: openTitle },
-      ],
-    });
-  } else {
-    hideCard(overlay);
+  // The scare freezes under a pause like everything else; dawn does not need to.
+  if (state.screen !== 'play' || !state.world || (state.ending && !state.scare)) return;
+  if (state.paused) resume();
+  else {
+    state.paused = true;
+    audio.setPaused(true);
+    showPauseCard();
   }
+}
+
+function resume() {
+  state.paused = false;
+  state.redrawMenu = null;
+  audio.setPaused(false);
+  hideCard(overlay);
+}
+
+function showPauseCard() {
+  state.redrawMenu = null;
+  showCard(overlay, {
+    kicker: 'PAUSED',
+    title: 'The storm waits.',
+    lines: ['The night holds still until you go back to the desk.'],
+    buttons: [
+      { label: 'RESUME', primary: true, onClick: resume },
+      { label: 'SETTINGS', onClick: () => openSettings(showPauseCard) },
+      { label: 'TITLE', onClick: openTitle },
+    ],
+  });
 }
 
 function toggleMute() {
   audio.unlock();
   const muted = audio.toggleMute();
   hud.setMuted(muted);
-  if (state.screen === 'title') openTitle();
+  if (state.redrawMenu) state.redrawMenu();
 }
 
 function retry() {
@@ -209,6 +260,23 @@ function beginEnding(kind) {
   state.ending = { kind, t: 0, shown: false };
   audio.stopNight();
   mirrorPanel.setOpen(false);
+  if (kind === 'lost') {
+    state.scare = createScare(state.world.lostTo, scareMode());
+    hud.showHint('');
+    hud.clearToast();
+  }
+}
+
+// One line on the lost card: who got in, and what let it.
+function lostLine(world) {
+  const { name, doorSide } = SHADOWS[world.lostTo];
+  if (world.lostBy === 'oilOut') return `The flask ran dry, and ${lower(name)} was already in the dark.`;
+  if (world.lostBy === 'door') return `${name} got in through the ${doorSide} door.`;
+  return `${name} slipped in while the mirrors were up.`;
+}
+
+function lower(name) {
+  return name.replace(/^The/, 'the');
 }
 
 function showEndCard(kind) {
@@ -238,10 +306,11 @@ function showEndCard(kind) {
     buttons.push({ label: 'TITLE', onClick: openTitle });
 
     const lines = [];
+    const lamps = world.powerOut ? 'The lamps were out, but dawn came first.' : 'The lamps are still lit.';
     if (world.kind === 'long') {
-      lines.push('The Long Night is survived. The lamps are still lit, and the storm is spent.');
+      lines.push(`The Long Night is survived. ${lamps}`);
     } else {
-      lines.push(`Night ${world.number} is survived. The lamps are still lit.`);
+      lines.push(`Night ${world.number} is survived. ${lamps}`);
       if (world.number < 5) lines.push(`Night ${world.number + 1} has unlocked.`);
       else if (longNightUnlocked(progress)) lines.push('The Long Night has unlocked.');
     }
@@ -270,8 +339,8 @@ function showEndCard(kind) {
     kicker: 'THE LAMPS ARE OUT',
     title: 'The lamps have gone out.',
     lines: [
-      'Cold air came in and every lamp blew out at once.',
-      'Nothing else happened. The night is lost, and you can try it again.',
+      lostLine(world),
+      'The night is lost, and you can try it again.',
     ],
     stats: [{ label: 'CLOCK', value: engine.clockLabel(world) }],
     buttons: [
@@ -291,8 +360,24 @@ function updateHints(world) {
   }
   if (text !== state.hintText) {
     state.hintText = text;
-    hud.showHint(text, text ? 10 : 0);
+    hud.showHint(text);
   }
+}
+
+function updateScare(dt) {
+  const { scare } = state;
+  for (const cue of stepScare(scare, dt)) audio.scareCue(cue, scare);
+  if (scarePose(scare).phase === 'black') state.lost = 1;
+  if (scareDone(scare)) {
+    state.scare = null;
+    showEndCard('lost');
+  }
+}
+
+// The blocked dash: the house shakes and the gauge shows what was spilt.
+function showOilHit(percent) {
+  if (scareMode() === 'full') state.jolt = JOLT_SECONDS;
+  hud.showOilHit(percent);
 }
 
 function update(dt) {
@@ -304,7 +389,9 @@ function update(dt) {
       engine.stepWorld(state.world);
       state.acc -= tickLength;
       steps += 1;
-      audio.handle(engine.drainEvents(state.world));
+      const events = engine.drainEvents(state.world);
+      audio.handle(events);
+      for (const event of events) if (event.type === 'oilHit') showOilHit(event.percent);
       if (state.world.phase !== 'play') break;
     }
     if (steps >= 6) state.acc = 0;
@@ -318,13 +405,14 @@ function update(dt) {
   // The flask ran dry: the mirrors go dark and the panel must come down.
   if (mirrorPanel.isOpen && !world.mirrorsUp) mirrorPanel.setOpen(false);
 
-  if (state.ending) {
+  if (!state.paused) state.jolt = Math.max(0, state.jolt - dt);
+  if (state.scare && !state.paused) updateScare(dt);
+  else if (state.ending && state.ending.kind === 'won') {
     state.ending.t += dt;
-    if (state.ending.kind === 'won') state.dawn = Math.min(1, state.ending.t / 1.8);
-    else state.lost = Math.min(1, state.ending.t / 1.8);
+    state.dawn = Math.min(1, state.ending.t / 1.8);
     if (state.ending.t >= 2.1 && !state.ending.shown) {
       state.ending.shown = true;
-      showEndCard(state.ending.kind);
+      showEndCard('won');
     }
   }
 
@@ -351,12 +439,49 @@ function render(dt) {
     lamp: state.lampAnim,
     dawn: state.dawn,
     lost: state.lost,
+    lamps: state.scare ? scarePose(state.scare).lamps : 1,
   });
+  const jolt = joltOffset();
+  roomCanvas.style.transform = jolt;
+  mirrorPanel.root.style.transform = jolt;
+
+  scareCanvas.hidden = !state.scare || state.paused;
+  if (!scareCanvas.hidden) renderScare(dpr);
 
   if (mirrorPanel.isOpen) {
     mirrorPanel.sync(world);
     mirrorPanel.draw(world, dt, Math.floor(state.time * 16));
   }
+}
+
+const JOLT_SECONDS = 0.5;
+
+// A short, fixed, fading shake for the hit on the door.
+function joltOffset() {
+  if (state.jolt <= 0) return '';
+  const t = JOLT_SECONDS - state.jolt;
+  const size = 9 * (state.jolt / JOLT_SECONDS) ** 2;
+  return `translate(${(Math.cos(t * 62) * size).toFixed(1)}px, ${(Math.sin(t * 47) * size * 0.6).toFixed(1)}px)`;
+}
+
+// The scare is drawn over the whole game, so find the doorways on the page.
+function renderScare(dpr) {
+  const frame = app.getBoundingClientRect();
+  const room = roomCanvas.getBoundingClientRect();
+  const scale = Math.min(room.width / ROOM_W, room.height / ROOM_H);
+  const left = room.left - frame.left + (room.width - ROOM_W * scale) / 2;
+  const top = room.top - frame.top + (room.height - ROOM_H * scale) / 2;
+  const doors = {};
+  for (const side of ['west', 'east']) {
+    const spot = doorwaySpot(side);
+    doors[side] = {
+      x: left + spot.x * scale,
+      headY: top + (spot.top + spot.height * 0.35) * scale,
+      height: spot.height * 0.74 * scale,
+    };
+  }
+  sizeCanvas(scareCanvas, frame.width, frame.height, dpr);
+  drawScare(scareCtx, frame.width, frame.height, dpr, state.scare, doors);
 }
 
 let lastTs = 0;
