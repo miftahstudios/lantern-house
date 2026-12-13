@@ -56,6 +56,13 @@ export function createWorld(config) {
     powerOut: false,
     phase: 'play',
     lostTo: null,
+    lostBy: null,
+    // A shadow that got in while the mirror panel was up, waiting for it to drop.
+    entered: null,
+    // Ticks since the flask ran dry, or null while there is still oil.
+    outage: null,
+    // Static bursts on the mirror views, by room id.
+    statics: {},
     doors: { west: 'open', east: 'open' },
     mirrorsUp: false,
     mirrorRoom: 'store',
@@ -132,25 +139,8 @@ export function watchingCurtain(world) {
   return world.mirrorsUp && world.mirrorRoom === 'curtain';
 }
 
-// Which shadow, if any, stands in a doorway or the blind spot beside it.
-export function doorwayShadow(world, side) {
-  for (const id of SHADOW_ORDER) {
-    const shadow = world.shadows[id];
-    if (!shadow.active) continue;
-    const def = SHADOWS[id];
-    if (def.kind === 'veiled') {
-      if (side === 'west' && shadow.state === 'dash') return id;
-      continue;
-    }
-    if (def.doorSide !== side) continue;
-    if (shadow.state === 'door' || shadow.state === 'enter' || shadow.state === 'knock') {
-      return id;
-    }
-  }
-  return null;
-}
-
-// The Keeper's Shadow stays out of the door lamp until it is about to step in.
+// Which shadow, if any, can be seen in a doorway. The Keeper's Shadow never
+// shows there: its chime and the East Corner mirror are its only tells.
 export function doorwayShadowVisible(world, side) {
   for (const id of SHADOW_ORDER) {
     const shadow = world.shadows[id];
@@ -160,24 +150,20 @@ export function doorwayShadowVisible(world, side) {
       if (side === 'west' && shadow.state === 'dash' && shadow.timer < ticksFor(1.2)) return id;
       continue;
     }
-    if (def.doorSide !== side) continue;
-    if (shadow.state === 'door' || shadow.state === 'knock') return id;
-    if (shadow.state === 'enter') {
-      if (def.kind === 'keeper' && shadow.timer > ticksFor(1.0)) continue;
-      return id;
-    }
+    if (def.kind === 'keeper' || def.doorSide !== side) continue;
+    if (shadow.state === 'door' || shadow.state === 'knock' || shadow.state === 'enter') return id;
   }
   return null;
 }
 
+// Once a shadow is inside, the door and lamp buttons are dead.
 export function canUseDoors(world) {
-  return world.phase === 'play' && !world.mirrorsUp && !world.powerOut;
+  return world.phase === 'play' && !world.mirrorsUp && !world.powerOut && !world.entered;
 }
 
 export function canFlashLamp(world, side) {
-  if (world.phase !== 'play' || world.mirrorsUp || world.powerOut) return false;
+  if (!canUseDoors(world)) return false;
   // A shadow already standing in the open doorway is seen, so the lamp is off.
-  // The Keeper's Shadow stays out of that light until it is about to step in.
   if (world.doors[side] === 'open' && doorwayShadowVisible(world, side)) return false;
   return true;
 }
@@ -203,6 +189,8 @@ export function toggleMirrors(world) {
   if (world.phase !== 'play' || world.powerOut) return false;
   world.mirrorsUp = !world.mirrorsUp;
   emit(world, 'mirrors', { up: world.mirrorsUp });
+  // Something got in while the panel was up: lowering it is the end.
+  if (!world.mirrorsUp && world.entered) lose(world, world.entered.id, 'panelDown');
   return true;
 }
 
@@ -231,30 +219,99 @@ export function stepWorld(world) {
   }
 
   world.tick += 1;
+  // Dawn wins every tie: nothing can take the night on its last tick.
+  if (world.tick >= world.totalTicks) {
+    win(world);
+    return world.phase;
+  }
+  stepStatics(world);
+  if (world.powerOut) {
+    stepOutage(world);
+    return world.phase;
+  }
   if (world.lamps.west > 0) world.lamps.west -= 1;
   if (world.lamps.east > 0) world.lamps.east -= 1;
   if (world.oilTremble > 0) world.oilTremble -= 1;
 
-  for (const id of SHADOW_ORDER) {
-    if (world.phase !== 'play') break;
-    updateShadow(world, world.shadows[id]);
-  }
-  if (world.phase !== 'play') return world.phase;
-
-  if (!world.powerOut) {
-    world.oil -= usageUnits(world);
-    if (world.oil <= 0) {
-      world.oil = 0;
-      world.powerOut = true;
-      world.mirrorsUp = false;
-      world.doors.west = 'open';
-      world.doors.east = 'open';
-      emit(world, 'powerOut', {});
+  if (world.entered) {
+    // The house holds still. The panel may hide the keeper only for so long.
+    world.entered.timer -= 1;
+    if (world.entered.timer <= 0) {
+      lose(world, world.entered.id, 'panelPulled');
+      return world.phase;
     }
+  } else {
+    for (const id of SHADOW_ORDER) {
+      if (world.phase !== 'play' || world.entered) break;
+      updateShadow(world, world.shadows[id]);
+    }
+    if (world.phase !== 'play') return world.phase;
   }
 
-  if (world.tick >= world.totalTicks) win(world);
+  world.oil -= usageUnits(world);
+  if (world.oil <= 0) runDry(world);
   return world.phase;
+}
+
+// The flask is empty: lamps dead, doors open, panel down.
+function runDry(world) {
+  world.oil = 0;
+  world.powerOut = true;
+  world.mirrorsUp = false;
+  world.doors.west = 'open';
+  world.doors.east = 'open';
+  world.lamps.west = 0;
+  world.lamps.east = 0;
+  emit(world, 'powerOut', {});
+  // A shadow already inside was only waiting for the panel to drop.
+  if (world.entered) lose(world, world.entered.id, 'panelPulled');
+  else world.outage = 0;
+}
+
+// The dark beat after the flask runs dry. Only the Keeper's Shadow moves in it,
+// on a fixed timeline, even on nights when it was asleep.
+function stepOutage(world) {
+  world.outage += 1;
+  for (const at of NIGHT_TUNING.oilOut.chimesAt) {
+    if (world.outage === ticksFor(at)) emit(world, 'chime', { soft: true });
+  }
+  if (world.outage >= ticksFor(NIGHT_TUNING.oilOut.scareAt)) lose(world, 'keepers', 'oilOut');
+}
+
+// A shadow's panel-down entry ends the night. With the panel up it is inside,
+// unseen, until the panel drops.
+function enterRoom(world, shadow) {
+  if (world.mirrorsUp) {
+    world.entered = { id: shadow.id, timer: ticksFor(NIGHT_TUNING.panelLimitSeconds) };
+    return;
+  }
+  lose(world, shadow.id, 'door');
+}
+
+// A move in a mirrored room puts a burst of static on that room's view. It can
+// still be caught for a few seconds after the move, then it is gone.
+function markStatic(world, roomId) {
+  if (!MIRROR_ROOMS.has(roomId)) return;
+  world.statics[roomId] = {
+    burst: ticksFor(NIGHT_TUNING.staticBurst.seconds),
+    fresh: ticksFor(NIGHT_TUNING.staticBurst.catchSeconds),
+  };
+}
+
+function stepStatics(world) {
+  for (const [roomId, mark] of Object.entries(world.statics)) {
+    mark.fresh -= 1;
+    if (world.mirrorsUp && world.mirrorRoom === roomId) mark.burst -= 1;
+    // A burst that has started on screen always plays to its end.
+    const started = mark.burst < ticksFor(NIGHT_TUNING.staticBurst.seconds);
+    if (mark.burst <= 0 || (mark.fresh <= 0 && !started)) delete world.statics[roomId];
+  }
+}
+
+// How strong the static burst is on the view being watched: 1 at first, 0 when over.
+export function staticLevel(world) {
+  const mark = world.mirrorsUp ? world.statics[world.mirrorRoom] : null;
+  return mark ? mark.burst / ticksFor(NIGHT_TUNING.staticBurst.seconds) : 0;
 }
 
 function updateShadow(world, shadow) {
@@ -278,6 +335,7 @@ function updateWalker(world, shadow, def) {
     shadow.state = 'walk';
     shadow.index = def.retreatIndex;
     shadow.room = route[def.retreatIndex].room;
+    markStatic(world, shadow.room);
     shadow.timer = ticksFor(tune.opportunity);
     shadow.linger = 0;
     return;
@@ -295,7 +353,7 @@ function updateWalker(world, shadow, def) {
       shadow.timer -= 1;
       return;
     }
-    lose(world, shadow.id);
+    enterRoom(world, shadow);
     return;
   }
 
@@ -313,6 +371,7 @@ function updateWalker(world, shadow, def) {
       shadow.timer = ticksFor(tune.opportunity);
       return;
     }
+    markStatic(world, shadow.room);
     shadow.index = lastIndex;
     shadow.room = route[lastIndex].room;
     shadow.state = 'door';
@@ -320,9 +379,11 @@ function updateWalker(world, shadow, def) {
     return;
   }
 
+  markStatic(world, shadow.room);
   shadow.index += 1;
   const step = route[shadow.index];
   shadow.room = step.room;
+  markStatic(world, shadow.room);
   if (step.via) {
     world.oilTremble = Math.max(world.oilTremble, ticksFor(2.5));
     emit(world, 'clatter', { room: step.via });
@@ -366,25 +427,17 @@ function updateVeiled(world, shadow, def) {
     }
     if (world.doors[def.doorSide] === 'shut') {
       emit(world, 'heavyKnock', { door: def.doorSide });
+      // The door holds, but the hit spills oil from the flask.
+      world.oil = Math.max(0, world.oil - def.blockedOilPercent * OIL_TICKS_PER_PERCENT);
+      emit(world, 'oilHit', { percent: def.blockedOilPercent });
       shadow.state = 'wait';
       shadow.stage = 0;
       shadow.timer = ticksFor(tune.stageSeconds);
       shadow.hold = 0;
+      markStatic(world, def.room);
       return;
     }
-    lose(world, shadow.id);
-    return;
-  }
-
-  if (shadow.state === 'knock') {
-    if (shadow.timer > 0) {
-      shadow.timer -= 1;
-      return;
-    }
-    shadow.state = 'wait';
-    shadow.stage = 0;
-    shadow.timer = ticksFor(tune.stageSeconds);
-    shadow.hold = 0;
+    enterRoom(world, shadow);
     return;
   }
 
@@ -402,6 +455,7 @@ function updateVeiled(world, shadow, def) {
   if (shadow.stage < def.stages - 1) {
     shadow.stage += 1;
     shadow.timer = ticksFor(tune.stageSeconds);
+    markStatic(world, def.room);
     emit(world, 'veilStage', { stage: shadow.stage });
     return;
   }
@@ -410,6 +464,8 @@ function updateVeiled(world, shadow, def) {
   shadow.state = 'dash';
   shadow.timer = ticksFor(tune.dash);
   shadow.pace = ticksFor(0.35);
+  markStatic(world, def.room);
+  markStatic(world, def.dashRoom);
   emit(world, 'dashStart', {});
 }
 
@@ -420,14 +476,17 @@ function win(world) {
   emit(world, 'dawn', { score: world.score });
 }
 
-function lose(world, shadowId) {
+// how: 'door' (walked in), 'panelDown' (the keeper lowered the mirrors),
+// 'panelPulled' (the mirrors were pulled down) or 'oilOut' (the dark beat ended).
+function lose(world, shadowId, how) {
   if (world.phase !== 'play') return;
   world.phase = 'lost';
   world.lostTo = shadowId;
+  world.lostBy = how;
   world.doors.west = 'open';
   world.doors.east = 'open';
   world.mirrorsUp = false;
-  emit(world, 'lampsOut', { shadow: shadowId });
+  emit(world, 'lampsOut', { shadow: shadowId, how });
 }
 
 // -- read-only snapshots (UI and verification) ------------------------------
@@ -455,6 +514,10 @@ export function snapshot(world) {
     mirrorRoom: world.mirrorRoom,
     score: world.score || 0,
     lostTo: world.lostTo,
+    lostBy: world.lostBy,
+    entered: world.entered ? { ...world.entered } : null,
+    outage: world.outage,
+    statics: JSON.parse(JSON.stringify(world.statics)),
     shadows,
   };
 }

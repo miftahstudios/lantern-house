@@ -57,16 +57,19 @@ export const SHADOWS = {
     kind: 'veiled',
     room: 'curtain',
     doorSide: 'west',
+    dashRoom: 'westPassage',
+    // A shut door stops the dash, but the hit always costs this much oil.
+    blockedOilPercent: 3,
     // Each stage advances on its own timer. Watching the alcove freezes the
     // timer and keeps it frozen for `watchedHold` seconds after the mirror closes.
     watchedHold: 5.0,
     stages: 4,
     levels: {
-      1: { stageSeconds: 30.0, dash: 3.6, knockWait: 8.0 },
-      2: { stageSeconds: 26.0, dash: 3.6, knockWait: 8.0 },
-      3: { stageSeconds: 22.0, dash: 3.4, knockWait: 7.5 },
-      4: { stageSeconds: 18.0, dash: 3.3, knockWait: 7.0 },
-      5: { stageSeconds: 14.0, dash: 3.2, knockWait: 6.5 },
+      1: { stageSeconds: 30.0, dash: 3.6 },
+      2: { stageSeconds: 26.0, dash: 3.6 },
+      3: { stageSeconds: 22.0, dash: 3.4 },
+      4: { stageSeconds: 18.0, dash: 3.3 },
+      5: { stageSeconds: 14.0, dash: 3.2 },
     },
   },
   keepers: {

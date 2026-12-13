@@ -1,5 +1,6 @@
 // Boots the game: title, nights, the Long Night, and the render loop.
 import * as engine from './engine.js';
+import { HINT_SECONDS } from '../data/nights.js';
 import { drawLampRoom } from './render/lampRoom.js';
 import { Hud } from './ui/hud.js';
 import { MirrorPanel } from './ui/mirrorPanel.js';
@@ -286,7 +287,7 @@ function updateHints(world) {
   const seconds = engine.elapsedSeconds(world);
   let text = '';
   for (const hint of world.hints) {
-    if (seconds >= hint.at && seconds < hint.at + 9) text = hint.text;
+    if (seconds >= hint.at && seconds < hint.at + HINT_SECONDS) text = hint.text;
   }
   if (text !== state.hintText) {
     state.hintText = text;
@@ -425,7 +426,7 @@ openTitle();
 requestAnimationFrame(loop);
 
 // A small hook for the verification runs (#dev). It exposes the simulation so a
-// test can drive a whole night without waiting 450 real seconds.
+// test can drive a whole night without waiting six real minutes.
 const devMode =
   window.location.hash === '#dev' || new URLSearchParams(window.location.search).has('dev');
 if (devMode) {
