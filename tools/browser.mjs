@@ -42,7 +42,8 @@ export async function open() {
     if (clock) await page.clock.install();
     // #dev only lets the script read the state; nothing below changes it.
     await page.goto(`${base}#dev`, { waitUntil: 'load' });
-    if (clock) await page.clock.pauseAt(new Date(Date.now() + 1000));
+    // Well ahead of the page's own clock, so a slow connection cannot overtake it.
+    if (clock) await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 10000);
     return page;
   }
 
