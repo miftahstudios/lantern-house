@@ -1,4 +1,4 @@
-# Five Nights at the Lantern House
+# Lantern House
 
 A night-watch survival game from Miftah Studios. Keep one lamp lit until dawn.
 

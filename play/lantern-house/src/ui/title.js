@@ -64,7 +64,7 @@ export function showTitle(host, options) {
   const card = el('div', { class: 'card title' }, [
     el('div', {}, [
       el('div', { class: 'kicker', text: 'A NIGHT-WATCH SURVIVAL' }),
-      el('h1', { text: 'Five Nights at the Lantern House' }),
+      el('h1', { text: 'Lantern House' }),
       el('p', {
         text: 'A storm has cut the power for a week. You are the night keeper of the lantern house, where the town festival lanterns are stored. Shadows come in from the dark outer rooms and work their way toward the lamp room to blow the lamps out.',
       }),
