@@ -898,6 +898,12 @@ kbd {
   opacity: 0.4;
 }
 
+.title-picks {
+  margin-top: 0.9rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--line);
+}
+
 .long-btn {
   width: 100%;
   margin-top: 0.2rem;
@@ -1071,6 +1077,80 @@ input[type="range"]::-moz-range-thumb {
   }
 }
 
+/* Cards on a phone held sideways: no scrolling. */
+@media (max-height: 520px) and (min-width: 600px) {
+  .overlay {
+    padding: 0.4rem 0.6rem;
+  }
+
+  .card {
+    padding: 0.6rem 1rem;
+  }
+
+  .card h1 {
+    font-size: 1.35rem;
+  }
+
+  .card h2 {
+    margin: 0.2rem 0 0.3rem;
+  }
+
+  .card p {
+    margin: 0.35rem 0;
+    font-size: 0.78rem;
+    line-height: 1.35;
+  }
+
+  .card .buttons {
+    margin-top: 0.5rem;
+  }
+
+  .card .btn {
+    padding: 0.5rem 0.9rem;
+  }
+
+  .stat-row {
+    margin: 0.4rem 0 0.5rem;
+  }
+
+  .slider-rows {
+    gap: 0.35rem;
+    margin: 0.4rem 0;
+  }
+
+  .card.title {
+    width: min(100%, 900px);
+    display: grid;
+    grid-template-columns: 1fr 1.15fr;
+    gap: 1.2rem;
+    align-items: center;
+  }
+
+  .title-picks {
+    margin: 0;
+    padding: 0 0 0 1.2rem;
+    border-top: 0;
+    border-left: 1px solid var(--line);
+  }
+
+  .title-picks .night-list {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.35rem;
+    margin: 0.4rem 0;
+  }
+
+  .title-picks .night-btn {
+    padding: 0.35rem 0.5rem;
+  }
+}
+
+/* Touch screens have no keys to list. */
+@media (hover: none) {
+  .card .keys {
+    display: none;
+  }
+}
+
 @media (orientation: portrait) and (max-width: 820px) {
   .hud {
     flex-wrap: wrap;
@@ -1106,6 +1186,20 @@ input[type="range"]::-moz-range-thumb {
   .hint {
     top: auto;
     bottom: 32%;
+  }
+
+  /* the whole mirror view on top, the room map under it */
+  .mirror-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .mirror-view-wrap {
+    aspect-ratio: 16 / 9;
+  }
+
+  .mirror-map .tile {
+    font-size: 0.62rem;
   }
 
   .card {

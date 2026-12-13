@@ -22,7 +22,6 @@ import {
 } from './progress.js';
 import { sizeCanvas } from '../../shared/dom.js';
 
-const stage = document.getElementById('stage');
 const roomCanvas = document.getElementById('roomCanvas');
 const roomCtx = roomCanvas.getContext('2d');
 const app = document.getElementById('app');
@@ -428,7 +427,7 @@ function update(dt) {
 
 function render(dt) {
   const world = state.world || idleWorld;
-  const rect = stage.getBoundingClientRect();
+  const rect = roomCanvas.getBoundingClientRect();
   if (rect.width < 2 || rect.height < 2) return;
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   sizeCanvas(roomCanvas, rect.width, rect.height, dpr);

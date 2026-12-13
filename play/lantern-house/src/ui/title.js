@@ -60,23 +60,28 @@ export function showTitle(host, options) {
 
   const settingsBtn = el('button', { type: 'button', class: 'btn', text: 'SETTINGS', onClick: onSettings });
 
+  // Two blocks: one above the other, or side by side on a short screen.
   const card = el('div', { class: 'card title' }, [
-    el('div', { class: 'kicker', text: 'A NIGHT-WATCH SURVIVAL' }),
-    el('h1', { text: 'Five Nights at the Lantern House' }),
-    el('p', {
-      text: 'A storm has cut the power for a week. You are the night keeper of the lantern house, where the town festival lanterns are stored. Shadows come in from the dark outer rooms and work their way toward the lamp room to blow the lamps out.',
-    }),
-    el('p', {
-      text: 'Keep one lamp lit until dawn. You have one flask of oil and two doors.',
-    }),
-    el('div', { class: 'rule' }),
-    el('div', { class: 'kicker', text: 'CHOOSE A NIGHT' }),
-    list,
-    longBtn,
-    el('p', {
-      text: 'A / D or arrows: doors.  Q / E: door lamps.  Space or S: mirrors.  M: mute.  P: pause.',
-    }),
-    el('div', { class: 'buttons' }, [muteBtn, settingsBtn]),
+    el('div', {}, [
+      el('div', { class: 'kicker', text: 'A NIGHT-WATCH SURVIVAL' }),
+      el('h1', { text: 'Five Nights at the Lantern House' }),
+      el('p', {
+        text: 'A storm has cut the power for a week. You are the night keeper of the lantern house, where the town festival lanterns are stored. Shadows come in from the dark outer rooms and work their way toward the lamp room to blow the lamps out.',
+      }),
+      el('p', {
+        text: 'Keep one lamp lit until dawn. You have one flask of oil and two doors.',
+      }),
+    ]),
+    el('div', { class: 'title-picks' }, [
+      el('div', { class: 'kicker', text: 'CHOOSE A NIGHT' }),
+      list,
+      longBtn,
+      el('p', {
+        class: 'keys',
+        text: 'A / D or arrows: doors.  Q / E: door lamps.  Space or S: mirrors.  M: mute.  P: pause.',
+      }),
+      el('div', { class: 'buttons' }, [muteBtn, settingsBtn]),
+    ]),
   ]);
 
   host.append(card);
